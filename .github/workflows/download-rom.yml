@@ -9,51 +9,51 @@ permissions:
 
 jobs:
   download-rom:
-    name: Download crDroid ROM
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
     steps:
-      - name: Prepare directory
-        run: mkdir -p downloads
-
-      - name: Download ROM from SourceForge
+      - name: Install aria2
         run: |
-          URL="https://downloads.sourceforge.net/project/crdroid/miatoll/13.x/crDroidAndroid-17.0-20261224-miatoll-v13.2.zip"
+          sudo apt-get update
+          sudo apt-get install -y aria2 unzip
 
-          curl \
-            --fail \
-            --location \
-            --retry 5 \
-            --retry-delay 10 \
-            --retry-all-errors \
-            --connect-timeout 30 \
-            "$URL" \
-            --output downloads/crDroidAndroid-17.0-20261224-miatoll-v13.2.zip
+      - name: Download ROM
+        run: |
+          mkdir -p downloads
 
-      - name: Verify downloaded file
+          URL="https://downloads.sourceforge.net/project/crdroid/miatoll/13.x/crDroidAndroid-17.0-20261224-miatoll-v13.2.zip?use_mirror=autoselect"
+
+          aria2c \
+            --continue=true \
+            --max-connection-per-server=16 \
+            --split=16 \
+            --min-split-size=1M \
+            --max-tries=10 \
+            --retry-wait=10 \
+            --connect-timeout=30 \
+            --timeout=60 \
+            --file-allocation=none \
+            --allow-overwrite=true \
+            --auto-file-renaming=false \
+            --dir=downloads \
+            --out=crDroidAndroid-17.0-20261224-miatoll-v13.2.zip \
+            "$URL"
+
+      - name: Verify ROM
         run: |
           FILE="downloads/crDroidAndroid-17.0-20261224-miatoll-v13.2.zip"
 
-          if [ ! -s "$FILE" ]; then
-            echo "ERROR: ROM file is missing or empty!"
-            exit 1
-          fi
-
-          echo "File information:"
+          test -s "$FILE"
           ls -lh "$FILE"
-
-          echo "Checking ZIP integrity..."
+          sha256sum "$FILE"
           unzip -tq "$FILE"
 
-          echo "SHA256:"
-          sha256sum "$FILE"
-
-      - name: Upload ROM to GitHub Artifact
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: crDroid-Android-17-miatoll-v13.2
-          path: downloads/crDroidAndroid-17.0-20261224-miatoll-v13.2.zip
-          if-no-files-found: error
+          path: downloads/*.zip
           retention-days: 7
           compression-level: 0
+          if-no-files-found: error
