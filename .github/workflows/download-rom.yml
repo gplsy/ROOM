@@ -1,0 +1,59 @@
+
+name: Download crDroid ROM
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download-rom:
+    name: Download crDroid ROM
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Prepare directory
+        run: mkdir -p downloads
+
+      - name: Download ROM from SourceForge
+        run: |
+          URL="https://downloads.sourceforge.net/project/crdroid/miatoll/13.x/crDroidAndroid-17.0-20261224-miatoll-v13.2.zip"
+
+          curl \
+            --fail \
+            --location \
+            --retry 5 \
+            --retry-delay 10 \
+            --retry-all-errors \
+            --connect-timeout 30 \
+            "$URL" \
+            --output downloads/crDroidAndroid-17.0-20261224-miatoll-v13.2.zip
+
+      - name: Verify downloaded file
+        run: |
+          FILE="downloads/crDroidAndroid-17.0-20261224-miatoll-v13.2.zip"
+
+          if [ ! -s "$FILE" ]; then
+            echo "ERROR: ROM file is missing or empty!"
+            exit 1
+          fi
+
+          echo "File information:"
+          ls -lh "$FILE"
+
+          echo "Checking ZIP integrity..."
+          unzip -tq "$FILE"
+
+          echo "SHA256:"
+          sha256sum "$FILE"
+
+      - name: Upload ROM to GitHub Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: crDroid-Android-17-miatoll-v13.2
+          path: downloads/crDroidAndroid-17.0-20261224-miatoll-v13.2.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
